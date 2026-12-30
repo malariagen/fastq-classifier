@@ -10,7 +10,6 @@ import tempfile
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -117,11 +116,17 @@ def read_matrix_run_accessions(index_path: str | Path) -> tuple[str, ...]:
 
 def read_matrix_read_pairs(matrix_dir: str | Path) -> int:
     """Read the sampling depth recorded for a count matrix."""
-    matrix_metadata = cast(
-        "dict[str, int]",
-        json.loads((Path(matrix_dir) / "matrix.json").read_text(encoding="utf-8")),
-    )
-    return matrix_metadata["read_pairs"]
+    metadata_path = Path(matrix_dir) / "matrix.json"
+    matrix_metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if not isinstance(matrix_metadata, dict):
+        raise ValueError(f"Matrix metadata {metadata_path} must be a JSON object")
+
+    read_pairs = matrix_metadata.get("read_pairs")
+    if not isinstance(read_pairs, int) or isinstance(read_pairs, bool) or read_pairs <= 0:
+        raise ValueError(
+            f"Matrix metadata {metadata_path} must contain a positive integer read_pairs"
+        )
+    return read_pairs
 
 
 def _read_kmc_manifest(
